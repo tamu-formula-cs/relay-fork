@@ -6,6 +6,7 @@ import { upload } from '@vercel/blob/client';
 import { useSession } from 'next-auth/react';
 import { CAR_YEARS, CURRENT_CAR_YEAR } from '../../lib/car-year';
 import { FileSpreadsheet, FileText, Link2, ListPlus, Package, Plus, Upload, X } from 'lucide-react';
+import type { ExtractedItem, ExtractedOrder } from '../../../shared/extracted-order';
 
 const STEPS = ['Order details', 'Cost split', 'How to submit', 'Items'];
 
@@ -51,6 +52,25 @@ function Modal({ title, step, size, onClose, footer, children }: ModalProps) {
 
 interface OrderFormProps {
     onClose: () => void;
+    /** Order details from the browser extension (#prefill). Seeds the form; the user still reviews everything. */
+    initialData?: ExtractedOrder;
+}
+
+// Screen indexes in the `screens` array below.
+const SCREEN_METHOD = 2;
+const SCREEN_TEMPLATE = 3;
+const SCREEN_CART_LINK = 4;
+const SCREEN_SINGLE_ITEM = 5;
+
+/** The order API has no vendor SKU field yet, so a SKU that differs from the part number goes in the notes. */
+function vendorSkuNote(item: ExtractedItem): string {
+    return item.vendorSKU && item.vendorSKU !== item.partNumber ? `Vendor SKU: ${item.vendorSKU}` : '';
+}
+
+/** Picks the item screen that fits the prefilled data: single item, several rows, or just a cart link. */
+function prefillScreen(initialData: ExtractedOrder): number {
+    if (initialData.items.length === 0) return SCREEN_CART_LINK;
+    return initialData.items.length === 1 ? SCREEN_SINGLE_ITEM : SCREEN_TEMPLATE;
 }
 
 interface OrderData {
@@ -78,17 +98,18 @@ interface OrderData {
     carYear: string;
 }
 
-export default function OrderForm({ onClose }: OrderFormProps) {
+export default function OrderForm({ onClose, initialData }: OrderFormProps) {
     const { toast } = useToast();
     const { data: session } = useSession();
     const email = session?.user.email;
     const [currentScreen, setCurrentScreen] = useState(0);
     const [overbudgetSubteams, setOverbudgetSubteams] = useState<string[]>([]);
+    const singlePrefillItem = initialData?.items.length === 1 ? initialData.items[0] : undefined;
     const [orderData, setOrderData] = useState<OrderData>({
-        orderName: '',
-        vendor: '',
-        notes: '',
-        estimatedCost: 0,
+        orderName: initialData?.orderName ?? '',
+        vendor: initialData?.vendor ?? '',
+        notes: singlePrefillItem ? vendorSkuNote(singlePrefillItem) : '',
+        estimatedCost: initialData?.totalCost ?? 0,
         costBreakdown: {
             AERO: 0,
             CHS: 0,
@@ -207,13 +228,15 @@ export default function OrderForm({ onClose }: OrderFormProps) {
             onInputChange={handleInputChange}
             onNext={handleNext}
             onClose={onClose}
+            prefillSource={initialData?.url}
         />,
         <CostBreakdownScreen
             key="cost-breakdown"
             costBreakdown={orderData.costBreakdown}
             estimatedCost={Number(orderData.estimatedCost)}
             onCostChange={handleCostBreakdownChange}
-            onNext={handleNext}
+            // With prefilled data, skip the method choice; Back on the item screen still leads to it.
+            onNext={initialData ? () => setCurrentScreen(prefillScreen(initialData)) : handleNext}
             onBack={handleBack}
             onClose={onClose}
         />,
@@ -227,7 +250,8 @@ export default function OrderForm({ onClose }: OrderFormProps) {
         <TemplateEntryForm
             key="template-entry"
             orderData={orderData}
-            onBack={() => setCurrentScreen(2)}
+            initialItems={initialData && initialData.items.length > 1 ? initialData.items : undefined}
+            onBack={() => setCurrentScreen(SCREEN_METHOD)}
             onClose={onClose}
             onOverbudget={(subteams: string[]) => {
                 setOverbudgetSubteams(subteams);
@@ -237,7 +261,8 @@ export default function OrderForm({ onClose }: OrderFormProps) {
         <CartLinkOrder
             key="cart-link-order"
             orderData={orderData}
-            onBack={() => setCurrentScreen(2)}
+            initialCartLink={initialData && initialData.items.length === 0 ? initialData.url : undefined}
+            onBack={() => setCurrentScreen(SCREEN_METHOD)}
             onClose={onClose}
             onOverbudget={(subteams: string[]) => {
                 setOverbudgetSubteams(subteams);
@@ -247,7 +272,8 @@ export default function OrderForm({ onClose }: OrderFormProps) {
         <SingleItemOrder
             key="single-item-order"
             orderData={orderData}
-            onBack={() => setCurrentScreen(2)}
+            initialItem={singlePrefillItem}
+            onBack={() => setCurrentScreen(SCREEN_METHOD)}
             onClose={onClose}
             onOverbudget={(subteams: string[]) => {
                 setOverbudgetSubteams(subteams);
@@ -270,9 +296,11 @@ interface GeneralInfoScreenProps {
     onNext: () => void;
     onClose: () => void;
     setOrderData: React.Dispatch<React.SetStateAction<OrderData>>;
+    /** Vendor page the extension read, when the form was prefilled. */
+    prefillSource?: string;
 }
 
-function GeneralInfoScreen({ orderData, onInputChange, onNext, onClose, setOrderData }: GeneralInfoScreenProps) {
+function GeneralInfoScreen({ orderData, onInputChange, onNext, onClose, setOrderData, prefillSource }: GeneralInfoScreenProps) {
     const [showCustomDelivery, setShowCustomDelivery] = useState(false);
     const [customDelivery, setCustomDelivery] = useState('')
     const deliveryLocationValid = showCustomDelivery ? !!customDelivery : !!orderData.deliveryLocation;
@@ -366,6 +394,13 @@ function GeneralInfoScreen({ orderData, onInputChange, onNext, onClose, setOrder
                 </div>
             }
         >
+            {prefillSource !== undefined && (
+                <p className={styles.prefillNotice}>
+                    Filled in by the Relay extension
+                    {prefillSource ? <> from <a href={prefillSource} target="_blank" rel="noopener noreferrer">{new URL(prefillSource).hostname}</a></> : null}.
+                    {' '}Check every field before submitting.
+                </p>
+            )}
             <section className={styles.section}>
                 <div className={styles.fieldGrid}>
                     <div className={styles.field}>
@@ -659,13 +694,14 @@ function Method({ handleSubmitCSV, onNextStep, onBack, onClose }: MethodProps) {
 
 interface CartLinkOrderProps {
     orderData: OrderData;
+    initialCartLink?: string;
     onBack: () => void;
     onClose: () => void;
     onOverbudget: (subteams: string[]) => void;
 }
 
-function CartLinkOrder({ orderData, onBack, onClose, onOverbudget }: CartLinkOrderProps) {
-    const [cartLink, setCartLink] = useState('');
+function CartLinkOrder({ orderData, initialCartLink, onBack, onClose, onOverbudget }: CartLinkOrderProps) {
+    const [cartLink, setCartLink] = useState(initialCartLink ?? '');
     const { data: session } = useSession();
     const email = session?.user.email;
     const { toast } = useToast();
@@ -760,17 +796,18 @@ function CartLinkOrder({ orderData, onBack, onClose, onOverbudget }: CartLinkOrd
 
 interface SingleItemOrderProps {
     orderData: OrderData;
+    initialItem?: ExtractedItem;
     onBack: () => void;
     onClose: () => void;
     onOverbudget: (subteams: string[]) => void;
 }
 
-function SingleItemOrder({ orderData, onBack, onClose, onOverbudget }: SingleItemOrderProps) {
-    const [name, setName] = useState('');
-    const [partNumber, setPartNumber] = useState('');
-    const [quantity, setQuantity] = useState(1);
-    const [cost, setCost] = useState(0);
-    const [link, setLink] = useState('');
+function SingleItemOrder({ orderData, initialItem, onBack, onClose, onOverbudget }: SingleItemOrderProps) {
+    const [name, setName] = useState(initialItem?.name ?? '');
+    const [partNumber, setPartNumber] = useState(initialItem?.partNumber ?? initialItem?.vendorSKU ?? '');
+    const [quantity, setQuantity] = useState(initialItem?.quantity ?? 1);
+    const [cost, setCost] = useState(initialItem?.price ?? 0);
+    const [link, setLink] = useState(initialItem?.link ?? '');
     const { toast } = useToast();
     const { data: session } = useSession();
     const email = session?.user.email;
@@ -897,15 +934,25 @@ interface TemplateRow {
     link: string;
 }
 
-function TemplateEntryForm({ orderData, onBack, onClose, onOverbudget }: {
+function TemplateEntryForm({ orderData, initialItems, onBack, onClose, onOverbudget }: {
     orderData: OrderData;
+    initialItems?: ExtractedItem[];
     onBack: () => void;
     onClose: () => void;
     onOverbudget: (subteams: string[]) => void;
 }) {
-    const [rows, setRows] = useState<TemplateRow[]>([
-        { itemName: "", partNumber: "", notes: "", quantity: 1, cost: 0, link: "" },
-    ]);
+    const [rows, setRows] = useState<TemplateRow[]>(() =>
+        initialItems && initialItems.length > 0
+            ? initialItems.map((item) => ({
+                itemName: item.name,
+                partNumber: item.partNumber ?? item.vendorSKU ?? "",
+                notes: vendorSkuNote(item),
+                quantity: item.quantity,
+                cost: item.price ?? 0,
+                link: item.link ?? "",
+            }))
+            : [{ itemName: "", partNumber: "", notes: "", quantity: 1, cost: 0, link: "" }]
+    );
     const { toast } = useToast();
     const { data: session } = useSession();
     const email = session?.user.email;

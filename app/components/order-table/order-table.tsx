@@ -18,6 +18,7 @@ import { AlertTriangle, Check, ChevronDown, CircleHelp } from 'lucide-react';
 import { useToast } from '../toast/use-toast';
 import { SELECTABLE_ORDER_STATUSES, STATUS_EXPLANATION, statusLabel } from '../../lib/order-status';
 import StatusAbout from '../status-about/status-about';
+import { decodePrefill, PREFILL_HASH_KEY, type ExtractedOrder } from '../../../shared/extracted-order';
 
 interface CostBreakdown {
     [key: string]: number;
@@ -171,6 +172,8 @@ const OrderTable: React.FC = () => {
     const mobileStatusMenuRef = useRef<HTMLDivElement>(null);
     const [troubleOnly, setTroubleOnly] = useState(false);
     const [showOrderForm, setShowOrderForm] = useState(false);
+    // Set when the browser extension opens Relay with #prefill=...
+    const [prefillOrder, setPrefillOrder] = useState<ExtractedOrder | undefined>(undefined);
     const [showAbout, setShowAbout] = useState(false);
     const [statusTip, setStatusTip] = useState<{ text: string; x: number; y: number; below: boolean } | null>(null);
     const [selectedOrder, setSelectedOrder] = useState<SerializedOrderWithRelations | null>(null);
@@ -186,6 +189,24 @@ const OrderTable: React.FC = () => {
 
     const { data: session } = useSession();
     const { toast } = useToast();
+
+    // Read #prefill once on load, open the order form with it, then clear it from the address bar.
+    useEffect(() => {
+        const prefix = `#${PREFILL_HASH_KEY}=`;
+        if (!window.location.hash.startsWith(prefix)) return;
+        const order = decodePrefill(window.location.hash.slice(prefix.length));
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        if (order) {
+            setPrefillOrder(order);
+            setShowOrderForm(true);
+        } else {
+            toast({
+                title: "Couldn't read order details",
+                description: "The link from the extension was invalid. Please fill in the order form by hand.",
+                variant: "destructive",
+            });
+        }
+    }, [toast]);
     const currentUserSubteam = session?.user?.subteam ?? "";
 
     const closeSubteamMenu = useCallback(() => setShowSubteamMenu(false), []);
@@ -655,7 +676,12 @@ const OrderTable: React.FC = () => {
                     </button>
                 </div>
             </div>
-            {showOrderForm && <OrderForm onClose={() => { setShowOrderForm(false); refreshAllPages(); }} />}
+            {showOrderForm && (
+                <OrderForm
+                    initialData={prefillOrder}
+                    onClose={() => { setShowOrderForm(false); setPrefillOrder(undefined); refreshAllPages(); }}
+                />
+            )}
             {showAbout && <StatusAbout onClose={() => setShowAbout(false)} />}
             {showSettingsMenu && (
                 <SettingsMenu
