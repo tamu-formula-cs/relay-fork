@@ -127,6 +127,10 @@
   border: 1px solid #7044F2;
 }
 
+.navSvg {
+  flex-shrink: 0;
+}
+
 .activeIcon {
   filter: invert(35%) sepia(71%) saturate(1557%) hue-rotate(229deg) brightness(95%) contrast(93%);
 }
@@ -311,6 +315,13 @@
     opacity: 1;
   }
 
+  /* Line icons (lucide) beside the image icons: same size, and color follows the link. */
+  .navLinks li a .navSvg {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+
   .navLinks li a span {
     display: block;
     font-size: 0.6rem;
@@ -360,5 +371,10 @@
   .navLinks li a img {
     width: 20px !important;
     height: 20px !important;
+  }
+
+  .navLinks li a .navSvg {
+    width: 20px;
+    height: 20px;
   }
 }

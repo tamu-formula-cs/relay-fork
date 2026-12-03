@@ -17,7 +17,7 @@ import FilterIcon from "../../../assets/filter.svg";
 import { Toaster } from '../toast/toaster';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Gift } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import SignOutModal from '../signout-component/signout-modal';
 import { checkAdmin } from '../../lib/checkAdmin';
@@ -202,6 +202,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <span>Inventory</span>
             </Link>
           </li>
+          {/* Relay Wrapped only shows up in December, every year. */}
+          {new Date().getMonth() === 11 && (
+            <li className={pathname === '/wrapped' ? styles.active : ''}>
+              <Link href="/wrapped">
+                <Gift size={16} aria-hidden className={styles.navSvg} />
+                <span>Wrapped</span>
+              </Link>
+            </li>
+          )}
           <li className={`${styles.mobileOnly}`}>
             <a
               href="#"

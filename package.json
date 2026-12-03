@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "seed": "node prisma/seed.ts",
+    "test:wrapped": "node --test app/lib/wrapped.test.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {
