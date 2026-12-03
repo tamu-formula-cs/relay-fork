@@ -20,6 +20,7 @@ import { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Gift } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import SignOutModal from '../signout-component/signout-modal';
+import WrappedPrompt from '../wrapped/wrapped-prompt';
 import { checkAdmin } from '../../lib/checkAdmin';
 
 
@@ -291,6 +292,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         {showSignOutModal && (
           <SignOutModal onClose={() => setShowSignOutModal(false)} />
         )}
+        <WrappedPrompt email={session.user?.email} />
         <Toaster />
       </main>
     </div>

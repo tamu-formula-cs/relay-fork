@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import useSWR from 'swr';
+import { useSession } from 'next-auth/react';
 import { Download, X } from 'lucide-react';
 import type { WrappedData } from '../../lib/wrapped';
 import { downloadSummaryPng } from './summary-card';
+import { markWrappedPromptSeen } from './wrapped-prompt';
 import { YOGURT_IMG, int, money } from './format';
 import styles from './wrapped.module.css';
 
@@ -430,6 +432,12 @@ export default function Wrapped() {
   const [paused, setPaused] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const pressStart = useRef(0);
+  const { data: session } = useSession();
+
+  // Opening Wrapped counts as having seen the "check out Wrapped" pop-up.
+  useEffect(() => {
+    if (data) markWrappedPromptSeen(session?.user?.email);
+  }, [data, session?.user?.email]);
 
   const onDownload = useCallback(async () => {
     if (!data) return;
