@@ -28,6 +28,8 @@ export type Conversion = {
   checkedOn: string;
 };
 
+export type TwinCloseness = 'close' | 'similar' | 'opposite';
+
 export type WrappedData = {
   year: number;
   firstName: string;
@@ -67,7 +69,8 @@ export type WrappedData = {
     first: { name: string; date: string } | null;
     last: { name: string; date: string } | null;
   };
-  twin: { name: string; matchPct: number; reasons: string[] } | null;
+  // The match score itself is never sent: only a level, which picks the joke line.
+  twin: { name: string; closeness: TwinCloseness; reasons: string[] } | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -571,7 +574,8 @@ export function pairTwins(ordersByUser: Map<number, WrappedOrder[]>, names: Map<
 function twinFor(userId: number, twins: Map<number, TwinPair>, names: Map<number, string>): WrappedData['twin'] {
   const t = twins.get(userId);
   if (!t) return null;
-  return { name: names.get(t.partnerId)!, matchPct: Math.round(t.score * 100), reasons: t.reasons };
+  const closeness: TwinCloseness = t.score >= 0.8 ? 'close' : t.score >= 0.5 ? 'similar' : 'opposite';
+  return { name: names.get(t.partnerId)!, closeness, reasons: t.reasons };
 }
 
 // ---------------------------------------------------------------------------

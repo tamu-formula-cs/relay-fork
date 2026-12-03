@@ -9,7 +9,7 @@ import { Download, X } from 'lucide-react';
 import type { WrappedData } from '../../lib/wrapped';
 import { downloadSummaryPng } from './summary-card';
 import { markWrappedPromptSeen } from './wrapped-prompt';
-import { YOGURT_IMG, int, money } from './format';
+import { YOGURT_IMG, int, money, wholeDollars } from './format';
 import styles from './wrapped.module.css';
 
 const SLIDE_MS = 7000;
@@ -164,8 +164,8 @@ function buildSlides(d: WrappedData, onDownload: () => void, downloading: boolea
           )}
           {sp && (
             <p className={styles.joke}>
-              You spelled {sp.vendor} {sp.variants.length} different ways: {sp.variants.map(quoted).join(', ')}. It&apos;s
-              still one company.
+              You spelled {sp.vendor} {sp.variants.length} different ways: {sp.variants.slice(0, 3).map(quoted).join(', ')}
+              {sp.variants.length > 3 ? ` and ${sp.variants.length - 3} more` : ''}. It&apos;s still one company.
             </p>
           )}
         </>
@@ -193,8 +193,8 @@ function buildSlides(d: WrappedData, onDownload: () => void, downloading: boolea
             </>
           ) : (
             <>
-              <h2 className={styles.title}>Your latest-night order was at {c.latest.time}.</h2>
-              <p className={styles.line}>A reasonable bedtime. Suspicious.</p>
+              <h2 className={styles.title}>Your latest order was at {c.latest.time}.</h2>
+              <p className={styles.line}>A reasonable bedtime.</p>
             </>
           )}
           <p className={styles.line}>
@@ -363,12 +363,11 @@ function buildSlides(d: WrappedData, onDownload: () => void, downloading: boolea
           <p className={styles.kicker}>Your Relay Twin</p>
           <h2 className={styles.title}>Out of everyone on Relay, you order most like</h2>
           <h1 className={styles.big}>{d.twin.name}</h1>
-          <p className={styles.match}>{d.twin.matchPct}% match</p>
           {sentence && <p className={styles.line}>{sentence.charAt(0).toUpperCase() + sentence.slice(1)}.</p>}
           <p className={styles.joke}>
-            {d.twin.matchPct >= 80
+            {d.twin.closeness === 'close'
               ? 'Separated at birth.'
-              : d.twin.matchPct >= 50
+              : d.twin.closeness === 'similar'
                 ? 'Same cart, different name.'
                 : 'Opposites attract.'}
           </p>
@@ -392,7 +391,7 @@ function buildSlides(d: WrappedData, onDownload: () => void, downloading: boolea
           </div>
           <div>
             <dt>Requested</dt>
-            <dd>{money(d.damage.total)}</dd>
+            <dd>{wholeDollars(d.damage.total)}</dd>
           </div>
           {d.vendors.top[0] && (
             <div>

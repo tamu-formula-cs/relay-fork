@@ -2,7 +2,7 @@
 // Download only: nothing is uploaded or shared anywhere.
 
 import type { WrappedData } from '../../lib/wrapped';
-import { YOGURT_IMG, int, money } from './format';
+import { YOGURT_IMG, int, wholeDollars } from './format';
 
 const W = 1080;
 const H = 1920;
@@ -61,11 +61,11 @@ export async function drawSummaryCard(d: WrappedData): Promise<HTMLCanvasElement
   // Stat rows
   const rows: [string, string][] = [
     ['Orders', int(d.intro.orders)],
-    ['Requested', money(d.damage.total)],
+    ['Requested', wholeDollars(d.damage.total)],
   ];
   if (d.vendors.top[0]) rows.push(['Top vendor', d.vendors.top[0].name]);
   if (d.clock.busiestMonth) rows.push(['Peak month', d.clock.busiestMonth.month]);
-  if (d.twin) rows.push(['Relay Twin', `${d.twin.name} · ${d.twin.matchPct}%`]);
+  if (d.twin) rows.push(['Relay Twin', d.twin.name]);
 
   let y = 470;
   for (const [label, value] of rows) {

@@ -169,7 +169,11 @@ test('odd one out still gets a twin, and one order is enough', () => {
 test('computeWrapped returns the paired twin', () => {
   const all = [...electronics(1), ...electronics(2), ...hardware(3), ...hardware(4)];
   const names = new Map([[1, 'Ana Lee'], [2, 'Ben Ray'], [3, 'Cy Do'], [4, 'Di Wu']]);
-  assert.equal(computeWrapped(3, 'Cy Do', all, names, 2026).twin.name, 'Di Wu');
+  const twin = computeWrapped(3, 'Cy Do', all, names, 2026).twin;
+  assert.equal(twin.name, 'Di Wu');
+  // Only a level is sent, never the match score itself.
+  assert.equal(twin.closeness, 'close');
+  assert.deepEqual(Object.keys(twin).sort(), ['closeness', 'name', 'reasons']);
 });
 
 test('cut-off is Dec 2 00:00 Chicago and rhythm counts days through Dec 1', () => {
